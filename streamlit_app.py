@@ -273,16 +273,10 @@ def render_end_user_mode(svc: ForecastService) -> None:
         st.metric(f"Önceki {res.horizon} Güne Göre Değişim", f"{res.pct_change_vs_prev:+.1f}%")
         st.caption(f"Önceki dönem: {res.prev_period_total:,.0f} {res.unit_label}")
     with c4.container(border=True):
-        st.markdown("**Tahmin Güvenilirliği**")
-        st.markdown(render_reliability_badge(res.reliability.label, res.reliability.level), unsafe_allow_html=True)
-        st.caption("Geçmiş dönem test tutarlılığına göre")
-
-    if res.reliability.level == "high":
-        st.success(f"**{res.reliability.label}:** {res.reliability.plain_explanation}")
-    elif res.reliability.level == "medium":
-        st.warning(f"**{res.reliability.label}:** {res.reliability.plain_explanation}")
-    else:
-        st.error(f"**{res.reliability.label}:** {res.reliability.plain_explanation}")
+        wape_pct = res.reliability.wape_pooled * 100.0
+        past_accuracy = max(0.0, 100.0 - wape_pct)
+        st.metric("Geçmiş Doğruluk", f"%{past_accuracy:.1f}")
+        st.caption("12 dönemlik geçmiş test ortalaması")
 
     with st.container(border=True):
         fig = go.Figure()
@@ -674,9 +668,10 @@ def render_expert_mode(svc: ForecastService) -> None:
             st.metric("En Yoğun Gün", f"{res.peak_date.strftime('%Y-%m-%d')}")
             st.caption(f"{res.peak_day_name} • {res.peak_value:,.2f} {res.unit_label}")
         with k4.container(border=True):
-            st.markdown("**Güvenilirlik**")
-            st.markdown(render_reliability_badge(res.reliability.label, res.reliability.level), unsafe_allow_html=True)
-            st.caption(f"WAPE %{res.reliability.wape_pooled * 100:.2f} | Fold MASE {res.reliability.mase_fold_mean:.3f}")
+            wape_pct = res.reliability.wape_pooled * 100.0
+            past_accuracy = max(0.0, 100.0 - wape_pct)
+            st.metric("Geçmiş Doğruluk", f"%{past_accuracy:.1f}")
+            st.caption(f"WAPE %{wape_pct:.2f} • Fold MASE {res.reliability.mase_fold_mean:.3f}")
 
         with st.container(border=True):
             fig = go.Figure()

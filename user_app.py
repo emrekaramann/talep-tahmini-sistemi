@@ -153,17 +153,10 @@ def main() -> None:
         )
         st.caption(f"Önceki dönem: {res.prev_period_total:,.0f} {res.unit_label}")
     with c4.container(border=True):
-        st.markdown("**Tahmin Güvenilirliği**")
-        st.markdown(render_reliability_badge(res.reliability.label, res.reliability.level), unsafe_allow_html=True)
-        st.caption("Geçmiş dönem test tutarlılığına göre")
-
-    # Güvenilirlik açıklaması (teknik jargonsuz)
-    if res.reliability.level == "high":
-        st.success(f"**{res.reliability.label}:** {res.reliability.plain_explanation}")
-    elif res.reliability.level == "medium":
-        st.warning(f"**{res.reliability.label}:** {res.reliability.plain_explanation}")
-    else:
-        st.error(f"**{res.reliability.label}:** {res.reliability.plain_explanation}")
+        wape_pct = res.reliability.wape_pooled * 100.0
+        past_accuracy = max(0.0, 100.0 - wape_pct)
+        st.metric("Geçmiş Doğruluk", f"%{past_accuracy:.1f}")
+        st.caption("12 dönemlik geçmiş test ortalaması")
 
     # Ana Grafik (Çerçeveli Kart İçinde — Koyu Tema Kontrastı)
     with st.container(border=True):

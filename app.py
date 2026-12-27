@@ -581,9 +581,10 @@ def render_forecast_tab(svc: ForecastService) -> None:
         st.metric("En Yoğun Gün", f"{res.peak_date.strftime('%Y-%m-%d')}")
         st.caption(f"{res.peak_day_name} • {res.peak_value:,.2f} {res.unit_label}")
     with k4.container(border=True):
-        st.markdown("**Güvenilirlik**")
-        st.markdown(render_reliability_badge(res.reliability.label, res.reliability.level), unsafe_allow_html=True)
-        st.caption(f"WAPE %{res.reliability.wape_pooled * 100:.2f} | Fold MASE {res.reliability.mase_fold_mean:.3f}")
+        wape_pct = res.reliability.wape_pooled * 100.0
+        past_accuracy = max(0.0, 100.0 - wape_pct)
+        st.metric("Geçmiş Doğruluk", f"%{past_accuracy:.1f}")
+        st.caption(f"WAPE %{wape_pct:.2f} • Fold MASE {res.reliability.mase_fold_mean:.3f}")
 
     with st.container(border=True):
         fig = go.Figure()
