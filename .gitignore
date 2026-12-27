@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Environments & Tests
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+
+# Ham Excel dosyaları repoya dahil edilmez (data/processed/ Streamlit Cloud için repoda tutulur)
+*.xlsx
+*.xls
