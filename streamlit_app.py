@@ -27,6 +27,15 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.data.ingestion import EXCLUDED_PRODUCTS
 from src.features.engineering import build_features_for_product
+from src.services.custom_csv_service import (
+    MIN_SARIMA_DAYS,
+    forecast_custom_series,
+    generate_sample_csv,
+    get_available_models_for_length,
+    guess_default_columns,
+    prepare_daily_series,
+    read_csv_safely,
+)
 from src.services.forecast_service import AVAILABLE_MODELS, ForecastService
 
 DOW_LABELS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
@@ -737,6 +746,176 @@ def render_expert_mode(svc: ForecastService) -> None:
         )
 
 
+# =============================================================================
+# 3. BAĞIMSIZ MOD: KENDİ VERİNİ YÜKLE (CSV)
+# =============================================================================
+@st.cache_data(show_spinner=False)
+def _cached_sample_csv() -> bytes:
+    return generate_sample_csv(n_days=180)
+
+
+def render_custom_csv_mode() -> None:
+    st.title("Talep Tahmini ve Analitik Arayüz Sistemi")
+    st.caption(
+        "Kendi Verini Yükle (CSV) • Tarih ve günlük satış sütunlarını içeren herhangi bir CSV dosyasını yükleyerek saniyeler içinde talep tahmini üretin."
+    )
+
+    h_col1, h_col2 = st.columns([3, 1.2])
+    with h_col1:
+        st.markdown(
+            "Sistem, virgül (`,`) veya noktalı virgül (`;`) ayırıcılarını otomatik algılar; tekrarlı günleri toplar, eksik günleri sıfırlar ve tek-değişkenli zaman serisi modelleriyle ileriye dönük tahmin üretir."
+        )
+    with h_col2:
+        st.download_button(
+            label="Örnek CSV Şablonu İndir",
+            data=_cached_sample_csv(),
+            file_name="ornek_gunluk_talep_180gun.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+
+    uploaded = st.file_uploader("CSV dosyanızı yükleyin (yalnızca .csv)", type=["csv"], key="custom_csv_uploader")
+    if uploaded is None:
+        st.info("Başlamak için yukarıdan bir `.csv` dosyası yükleyin veya sağ üstten 180 günlük örnek şablonu indirip test edin.")
+        return
+
+    try:
+        raw_df = read_csv_safely(uploaded.getvalue())
+    except Exception as exc:
+        st.error(f"CSV dosyası okunamadı: {exc}")
+        return
+
+    default_date_col, default_val_col = guess_default_columns(raw_df)
+    all_cols = list(raw_df.columns)
+
+    c1, c2, c3, c4 = st.columns(4)
+    date_col = c1.selectbox(
+        "Tarih Sütunu",
+        options=all_cols,
+        index=all_cols.index(default_date_col),
+        key="csv_date_col",
+    )
+    val_col = c2.selectbox(
+        "Talep / Satış Sütunu",
+        options=all_cols,
+        index=all_cols.index(default_val_col),
+        key="csv_val_col",
+    )
+    horizon = c3.selectbox(
+        "Tahmin Ufku (Gün)",
+        options=[7, 14, 28],
+        index=1,
+        format_func=lambda d: f"{d} Gün",
+        key="csv_horizon",
+    )
+
+    try:
+        prepared = prepare_daily_series(raw_df, date_col=date_col, value_col=val_col)
+    except ValueError as exc:
+        st.warning(str(exc))
+        return
+
+    model_options = get_available_models_for_length(prepared.n_days)
+    model_name = c4.selectbox(
+        "Model Seçimi",
+        options=model_options,
+        index=0,
+        key="csv_model",
+    )
+    if prepared.n_days < MIN_SARIMA_DAYS:
+        st.caption(f"Not: `SARIMA_Weekly` en az {MIN_SARIMA_DAYS} günlük veri gerektirir (mevcut: {prepared.n_days} gün).")
+
+    with st.spinner(f"{model_name} modeli ile {horizon} günlük tahmin hesaplanıyor..."):
+        res = forecast_custom_series(prepared=prepared, horizon=int(horizon), model_name=model_name, history_days=60)
+
+    # 4 KPI Kartı (Son Kullanıcı Modu ile aynı temiz tasarım)
+    k1, k2, k3, k4 = st.columns(4)
+    with k1.container(border=True):
+        st.metric(f"Beklenen Toplam Talep ({res.horizon} Gün)", f"{res.total_expected:,.1f}")
+        st.caption(f"Senaryo aralığı: {res.total_conservative:,.1f} – {res.total_high:,.1f}")
+    with k2.container(border=True):
+        st.metric("En Yoğun Beklenen Gün", f"{res.peak_date.strftime('%d.%m.%Y')}")
+        st.caption(f"{res.peak_day_name} • {res.peak_value:,.1f}")
+    with k3.container(border=True):
+        st.metric(f"Önceki {res.horizon} Güne Göre Değişim", f"{res.pct_change_vs_prev:+.1f}%")
+        st.caption(f"Önceki dönem: {res.prev_period_total:,.1f}")
+    with k4.container(border=True):
+        st.metric("Yüklenen Veri Özeti", f"{prepared.n_days} Gün")
+        st.caption(f"{prepared.date_min.strftime('%Y-%m-%d')} .. {prepared.date_max.strftime('%Y-%m-%d')}")
+
+    # İnteraktif Plotly Grafiği (Tema #3 Koyu)
+    with st.container(border=True):
+        fig = go.Figure()
+        fig.add_trace(
+            go.Scatter(
+                x=res.history_df["date"],
+                y=res.history_df["demand"],
+                mode="lines",
+                name="Son 60 Gün Gerçekleşen Satış",
+                line=dict(color="#FFFFFF", width=2.2),
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=res.forecast_df["date"],
+                y=res.forecast_df["high"],
+                mode="lines",
+                line=dict(width=0),
+                showlegend=False,
+                hoverinfo="skip",
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=res.forecast_df["date"],
+                y=res.forecast_df["conservative"],
+                mode="lines",
+                fill="tonexty",
+                fillcolor="rgba(16, 185, 129, 0.22)",
+                line=dict(width=0),
+                name="Temkinli – Yüksek Talep Bandı",
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=res.forecast_df["date"],
+                y=res.forecast_df["expected"],
+                mode="lines+markers",
+                name=f"Beklenen Tahmin ({res.model_name})",
+                line=dict(color="#10B981", width=2.8),
+            )
+        )
+        add_forecast_start_vline(fig, res.forecast_df["date"].iloc[0].strftime("%Y-%m-%d"))
+        apply_dark_layout(
+            fig,
+            f"Özel CSV Verisi — Son 60 Gün ve Önümüzdeki {res.horizon} Günlük Talep Tahmini ({res.model_name})",
+            "Tarih",
+            "Günlük Talep",
+        )
+        fig.update_layout(legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1))
+        st.plotly_chart(fig, use_container_width=True)
+
+    st.subheader("Günlük Tahmin ve Senaryo Tablosu")
+    table_df = res.forecast_df.copy()
+    table_df["Tarih"] = table_df["date"].dt.strftime("%Y-%m-%d")
+    table_df = table_df[["Tarih", "day_name", "conservative", "expected", "high"]].rename(
+        columns={
+            "day_name": "Gün Adı",
+            "conservative": "Temkinli",
+            "expected": "Beklenen",
+            "high": "Yüksek Talep",
+        }
+    )
+    st.dataframe(table_df, use_container_width=True, hide_index=True)
+
+    st.download_button(
+        label="Tahmin Sonuçlarını İndir (CSV)",
+        data=table_df.to_csv(index=False).encode("utf-8"),
+        file_name=f"ozel_csv_tahmin_{res.horizon}gun_{res.model_name}.csv",
+        mime="text/csv",
+    )
+
+
 def main() -> None:
     inject_custom_css()
     svc = get_service()
@@ -745,15 +924,17 @@ def main() -> None:
         st.markdown("### Arayüz Modu")
         mode = st.radio(
             "Görünüm Seçin",
-            options=["Son Kullanıcı Modu", "Uzman Analitik Modu"],
+            options=["Son Kullanıcı Modu", "Uzman Analitik Modu", "Kendi Verini Yükle (CSV)"],
             index=0,
             label_visibility="collapsed",
         )
 
     if mode == "Son Kullanıcı Modu":
         render_end_user_mode(svc)
-    else:
+    elif mode == "Uzman Analitik Modu":
         render_expert_mode(svc)
+    else:
+        render_custom_csv_mode()
 
 
 if __name__ == "__main__":
