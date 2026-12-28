@@ -1,11 +1,11 @@
-# Talep Tahmini ve Analitik Arayüz Sistemi – Aşama 3: Veri Kalitesi ve Standardizasyon Raporu
+# Talep Tahmini ve Analitik Arayüz Sistemi – Veri Kalitesi ve Temizleme Raporu
 
 ## 1. Boru Hattı Özeti
-- **Ham Veri Kaynağı (Salt-Okunur):** `/home/emre/Desktop/test`
+- **Ham Veri Kaynağı:** `/home/emre/Desktop/test`
 - **Okunan Ham Excel Dosyası Sayısı:** `15` (5 ürün × 3 yıl: 2020–2022)
 - **Üretilen Toplam Satır Sayısı:** `5480` (5 ürün × 1.096 gün)
-- **Parquet Çıktısı:** `/home/emre/Desktop/talep_tahmini_sistemi/data/processed/clean_daily_demand.parquet`
-- **CSV Çıktısı:** `/home/emre/Desktop/talep_tahmini_sistemi/data/processed/clean_daily_demand.csv`
+- **Parquet Çıktısı:** `/home/emre/.gemini/antigravity/brain/fcb7ca46-8744-4b33-97e6-7ebbc8804747/scratch/talep_tahmini_sistemi/data/processed/clean_daily_demand.parquet`
+- **CSV Çıktısı:** `/home/emre/.gemini/antigravity/brain/fcb7ca46-8744-4b33-97e6-7ebbc8804747/scratch/talep_tahmini_sistemi/data/processed/clean_daily_demand.csv`
 - **Doğrulama Durumu:** `BAŞARILI (TÜM KONTROLLER GEÇTİ)`
 
 ## 2. Kapsam Dışı Bırakılan Ürünler ve Gerekçeleri

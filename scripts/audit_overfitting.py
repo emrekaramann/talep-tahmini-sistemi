@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
 """
-Aşama 6 (Adım 1): Ezberleme (Overfitting) ve Genelleme Denetimi (Salt-Okunur)
-
-Mevcut src/ modüllerine, veri boru hattına veya arayüzlere dokunmadan:
-  A) Train (In-Sample) vs Test (Out-of-Sample) WAPE / MAE ve Overfitting Gap analizi
-  B) 12-Fold kararlılık (mean, std, min, median, max) ve uç fold tespiti
-  C) Artık (residual = y_true - y_pred) sapma (bias) ve lag-1 / lag-7 otokorelasyon analizi
-  D) Bellek-içi Regularization (düzenlileştirme) öncesi/sonrası karşılaştırması
-  E) Grafikler ve kapsamlı Markdown raporu üretimi
+Tahmin modellerinde aşırı uyum (overfitting), 12-fold kararlılık, artık sapması
+ve düzenlileştirme (regularization) etkisini ölçen analiz scripti.
 """
 
 from __future__ import annotations
@@ -442,11 +436,9 @@ def render_audit_report(
     fig2_path: Path,
 ) -> str:
     lines: List[str] = [
-        "# Talep Tahmini ve Analitik Arayüz Sistemi – Aşama 6 (Adım 1): Ezberleme (Overfitting) ve Genelleme Denetimi Raporu",
+        "# Talep Tahmini ve Analitik Arayüz Sistemi – Aşırı Uyum (Overfitting) ve Genelleme Analizi",
         "",
-        "> **Not:** Bu denetim tamamen **salt-okunur** olarak yürütülmüştür. Mevcut `src/` modülleri, veri boru hattı ve Streamlit arayüzleri değiştirilmemiştir.",
-        "",
-        "## 1. Mevcut ML Hiperparametre Yapılandırması (`src/models/ml_models.py`)",
+        "## 1. Başlangıç ML Hiperparametre Yapılandırması (`src/models/ml_models.py`)",
         "- **`RandomForest_Direct`:** `n_estimators=150`, `max_depth=12`, `min_samples_leaf=3`, `random_state=42`, `SimpleImputer(strategy='median')`",
         "- **`XGBoost_Direct`:** `n_estimators=200`, `max_depth=5`, `learning_rate=0.05`, `subsample=0.8`, `colsample_bytree=0.8`, `reg_lambda=1.0` (varsayılan), `random_state=42`",
         "- **İstatistiksel Modeller:** `HoltWinters_Add7` (`trend='add'`, `damped_trend=True`, `seasonal='add'`, `seasonal_periods=7`); `SARIMA_Weekly` (`order=(1,0,1)`, `seasonal_order=(1,1,1,7)`).",

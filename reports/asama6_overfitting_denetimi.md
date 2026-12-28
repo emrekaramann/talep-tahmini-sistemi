@@ -1,13 +1,11 @@
-# Talep Tahmini ve Analitik Arayüz Sistemi – Aşama 6 (Adım 1): Ezberleme (Overfitting) ve Genelleme Denetimi Raporu
+# Talep Tahmini ve Analitik Arayüz Sistemi – Aşırı Uyum (Overfitting) ve Genelleme Analizi
 
-> **Not:** Bu denetim tamamen **salt-okunur** olarak yürütülmüştür. Mevcut `src/` modülleri, veri boru hattı ve Streamlit arayüzleri değiştirilmemiştir.
-
-## 1. Mevcut ML Hiperparametre Yapılandırması (`src/models/ml_models.py`)
+## 1. Başlangıç ML Hiperparametre Yapılandırması (`src/models/ml_models.py`)
 - **`RandomForest_Direct`:** `n_estimators=150`, `max_depth=12`, `min_samples_leaf=3`, `random_state=42`, `SimpleImputer(strategy='median')`
 - **`XGBoost_Direct`:** `n_estimators=200`, `max_depth=5`, `learning_rate=0.05`, `subsample=0.8`, `colsample_bytree=0.8`, `reg_lambda=1.0` (varsayılan), `random_state=42`
 - **İstatistiksel Modeller:** `HoltWinters_Add7` (`trend='add'`, `damped_trend=True`, `seasonal='add'`, `seasonal_periods=7`); `SARIMA_Weekly` (`order=(1,0,1)`, `seasonal_order=(1,1,1,7)`).
 
-## 2. A) Train (In-Sample) vs. Test (12-Fold Out-of-Sample) Karşılaştırması
+## 2. Train (In-Sample) vs. Test (12-Fold Out-of-Sample) Karşılaştırması
 
 ### Tüm Ürünler Ortalamasında Model Bazlı Genelleme Tablosu (5 Ürün × 12 Fold)
 
@@ -51,7 +49,7 @@
 | `product_7` | `RandomForest_Direct` | 10.75% | 21.96% | +11.22 | 2.04x |
 | `product_7` | `XGBoost_Direct` | 7.10% | 21.45% | +14.35 | 3.02x |
 
-## 3. B) 12-Fold Kararlılık Analizi (Ürün × En İyi Model)
+## 3. 12-Fold Kararlılık Analizi (Ürün × En İyi Model)
 
 | Ürün | Ufuk | En İyi Model | Ort. WAPE (%) | Std (%) | Min (%) | Medyan (%) | Max (%) | En İyi Fold | En Zor Fold |
 |---|---:|---|---:|---:|---:|---:|---:|---|---|
@@ -71,7 +69,7 @@
 | `product_7` | 14 | `SARIMA_Weekly` | 20.70% | 6.00% | 11.10% | 20.26% | 32.20% | Fold 12 (2022-11-05) | Fold 5 (2022-04-23) |
 | `product_7` | 28 | `SARIMA_Weekly` | 20.64% | 5.81% | 11.63% | 19.79% | 30.11% | Fold 7 (2022-06-18) | Fold 5 (2022-04-23) |
 
-## 4. C) Artık (`y_true - y_pred`) Sapma (Bias) ve Otokorelasyon Analizi
+## 4. Artık (`y_true - y_pred`) Sapma (Bias) ve Otokorelasyon Analizi
 
 | Ürün | Ufuk | En İyi Model | Ort. Sapma (kg) | Sapma (%) | Yön | Artık ACF lag-1 | Artık ACF lag-7 |
 |---|---:|---|---:|---:|---|---:|---:|
@@ -91,9 +89,9 @@
 | `product_7` | 14 | `SARIMA_Weekly` | +18.65 | +1.69% | Eksik Tahmin (Under) | -0.031 | 0.093 |
 | `product_7` | 28 | `SARIMA_Weekly` | +48.12 | +4.29% | Eksik Tahmin (Under) | 0.186 | 0.141 |
 
-## 5. D) Bellek-İçi Regularization (Düzenlileştirme) Deneyi (Öncesi vs. Sonrası)
+## 5. Düzenlileştirme (Regularization) Deneyi (Öncesi vs. Sonrası)
 
-Ağaç tabanlı ML modellerinde (`RandomForest_Direct` ve `XGBoost_Direct`) Train–Test WAPE farkı **> 10 puan** çıktığı için, mevcut kaynak dosyalar değiştirilmeden yalnızca bellek içinde daha güçlü düzenlileştirme test edilmiştir:
+Ağaç tabanlı ML modellerinde (`RandomForest_Direct` ve `XGBoost_Direct`) Train–Test WAPE farkı **> 10 puan** çıktığı için daha güçlü düzenlileştirme parametreleri karşılaştırmalı olarak test edilmiştir:
 - **`RandomForest_Reg`:** `max_depth=5`, `min_samples_leaf=10`, `max_features=0.7`, `n_estimators=150`
 - **`XGBoost_Reg`:** `max_depth=3`, `learning_rate=0.03`, `min_child_weight=10`, `reg_lambda=5.0`, `reg_alpha=1.0`, `subsample=0.75`, `colsample_bytree=0.75`, `n_estimators=150`
 

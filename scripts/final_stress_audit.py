@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
 """
-Final Overfitting, Veri Sızıntısı ve Stres Testi Denetimi (Salt-Okunur)
-
-Mevcut nihai kod tabanı (src/, data/processed/) üzerinde 5 stres testi çalıştırır:
-  Test 1: Ürün bazlı Train vs. Test WAPE ve Test/Train > 1.40 taraması (güncel düzenli modeller)
-  Test 2: Meta-Overfitting kontrolü (Fold 1–9 seçim vs. Fold 10–12 dokunulmamış holdout)
-  Test 3: Kod içi ince sızıntı denetimi (rolling shift sırası, SimpleImputer kapsamı, 2022 tatil bayrağı)
-  Test 4: Target Shuffle (sahte hedef) sanity check (product_1 ve product_7, 28g)
-  Test 5: Adım bazlı hata profili (Step 1–7, 8–14, 15–21, 22–28)
+Nihai kod tabanı üzerinde Train/Test oranı, Fold 1–9 vs. 10–12 holdout,
+ince sızıntı, target shuffle ve adım bazlı hata profili kontrollerini çalıştırır.
 """
 
 from __future__ import annotations
@@ -42,9 +36,7 @@ from src.models.ml_models import RandomForestDirectModel, XGBoostDirectModel
 from src.models.statistical import HoltWintersAdditiveModel, SarimaWeeklyModel
 
 
-# =============================================================================
-# TEST 1: Nihai Kod Tabanında Ürün Bazlı Train vs. Test Kontrolü
-# =============================================================================
+# Test 1: Ürün bazlı Train vs. Test kontrolü
 def run_test1_train_vs_test(clean_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, str]:
     products = sorted(clean_df["product_id"].unique().tolist())
     max_h = max(DEFAULT_HORIZONS)
@@ -189,9 +181,7 @@ def run_test1_train_vs_test(clean_df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Da
     return agg, flagged, verdict
 
 
-# =============================================================================
-# TEST 2: Meta-Overfitting (Fold 1–9 Seçim vs. Fold 10–12 Holdout)
-# =============================================================================
+# Test 2: Meta-Overfitting (Fold 1–9 seçim vs. Fold 10–12 holdout)
 def run_test2_meta_overfitting(preds_df: pd.DataFrame) -> Tuple[pd.DataFrame, str]:
     rows: List[Dict[str, object]] = []
     products = sorted(preds_df["product_id"].unique().tolist())
@@ -248,9 +238,7 @@ def run_test2_meta_overfitting(preds_df: pd.DataFrame) -> Tuple[pd.DataFrame, st
     return df, verdict
 
 
-# =============================================================================
-# TEST 3: Kod İçi İnce Sızıntı Denetimi (Statik + Dinamik)
-# =============================================================================
+# Test 3: Kod içi ince sızıntı denetimi (statik + dinamik)
 def run_test3_subtle_leakage(clean_df: pd.DataFrame) -> Tuple[Dict[str, object], str]:
     eng_src = inspect.getsource(feat_mod.build_features_for_product)
     ml_src = inspect.getsource(ml_mod.RandomForestDirectModel.fit_predict)
@@ -310,9 +298,7 @@ def run_test3_subtle_leakage(clean_df: pd.DataFrame) -> Tuple[Dict[str, object],
     return details, verdict
 
 
-# =============================================================================
-# TEST 4: Target Shuffle (Sahte Hedef) Sanity Check
-# =============================================================================
+# Test 4: Target Shuffle (sahte hedef) sanity check
 def run_test4_target_shuffle(clean_df: pd.DataFrame) -> Tuple[pd.DataFrame, str]:
     rng = np.random.default_rng(2026)
     rows: List[Dict[str, object]] = []
@@ -362,9 +348,7 @@ def run_test4_target_shuffle(clean_df: pd.DataFrame) -> Tuple[pd.DataFrame, str]
     return df, verdict
 
 
-# =============================================================================
-# TEST 5: Adım Bazlı Hata Profili (Step 1..28)
-# =============================================================================
+# Test 5: Adım bazlı hata profili (Step 1..28)
 def run_test5_step_profile(preds_df: pd.DataFrame) -> Tuple[pd.DataFrame, str]:
     sub28 = preds_df.loc[preds_df["horizon"] == 28].copy()
     models = ["SeasonalNaive_7", "HoltWinters_Add7", "SARIMA_Weekly", "RandomForest_Direct", "XGBoost_Direct"]
@@ -413,9 +397,7 @@ def render_report(
     v5: str,
 ) -> str:
     lines: List[str] = [
-        "# Talep Tahmini ve Analitik Arayüz Sistemi – Final Overfitting, Sızıntı ve Stres Testi Denetim Raporu",
-        "",
-        "> **Not:** Bu denetim nihai kod tabanı üzerinde tamamen **salt-okunur** olarak çalıştırılmıştır. Mevcut `src/`, arayüz, veri ve test dosyalarına dokunulmamıştır.",
+        "# Talep Tahmini ve Analitik Arayüz Sistemi – Final Stres ve Veri Sızıntısı Kontrol Raporu",
         "",
         "## Genel Karar Özeti (5 Stres Testi)",
         "",

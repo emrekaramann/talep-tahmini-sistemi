@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""
-Aşama 4: 5 ürün x 3 ufuk (7, 14, 28 gün) x 12 fold Expanding Window Walk-Forward
-model kıyaslama, rapor ve grafik üretim scripti.
-"""
+"""5 ürün, 3 ufuk (7, 14, 28 gün) ve 12 fold Expanding Window Walk-Forward model kıyaslama scripti."""
 
 from __future__ import annotations
 
@@ -135,7 +132,7 @@ def render_benchmark_report(
     backtest_fig: Path,
 ) -> str:
     lines: List[str] = [
-        "# Talep Tahmini ve Analitik Arayüz Sistemi – Aşama 4: Model Karşılaştırma ve Walk-Forward Doğrulama Raporu",
+        "# Talep Tahmini ve Analitik Arayüz Sistemi – Model Karşılaştırma ve Walk-Forward Doğrulama Raporu",
         "",
         "## 1. Deney Tasarımı ve Veri Sızıntısı Önleme Stratejisi",
         "- **Veri Seti:** `data/processed/clean_daily_demand.parquet` (5 temiz ürün × 1.096 gün = 5.480 satır)",

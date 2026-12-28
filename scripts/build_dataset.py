@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aşama 3: Ham veriden temiz, doğrulanmış günlük talep veri setini ve kalite raporunu üretir."""
+"""Ham Excel dosyalarından temiz, doğrulanmış günlük talep veri setini ve kalite raporunu üretir."""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ def render_quality_report(
     csv_path: Path,
 ) -> str:
     lines = [
-        "# Talep Tahmini ve Analitik Arayüz Sistemi – Aşama 3: Veri Kalitesi ve Standardizasyon Raporu",
+        "# Talep Tahmini ve Analitik Arayüz Sistemi – Veri Kalitesi ve Temizleme Raporu",
         "",
         "## 1. Boru Hattı Özeti",
-        f"- **Ham Veri Kaynağı (Salt-Okunur):** `{audit.raw_dir}`",
+        f"- **Ham Veri Kaynağı:** `{audit.raw_dir}`",
         f"- **Okunan Ham Excel Dosyası Sayısı:** `{audit.files_read}` (5 ürün × 3 yıl: 2020–2022)",
         f"- **Üretilen Toplam Satır Sayısı:** `{summary.total_rows}` (5 ürün × 1.096 gün)",
         f"- **Parquet Çıktısı:** `{parquet_path}`",

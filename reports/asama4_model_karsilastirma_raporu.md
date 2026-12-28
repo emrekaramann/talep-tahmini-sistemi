@@ -1,4 +1,4 @@
-# Talep Tahmini ve Analitik Arayüz Sistemi – Aşama 4: Model Karşılaştırma ve Walk-Forward Doğrulama Raporu
+# Talep Tahmini ve Analitik Arayüz Sistemi – Model Karşılaştırma ve Walk-Forward Doğrulama Raporu
 
 ## 1. Deney Tasarımı ve Veri Sızıntısı Önleme Stratejisi
 - **Veri Seti:** `data/processed/clean_daily_demand.parquet` (5 temiz ürün × 1.096 gün = 5.480 satır)
