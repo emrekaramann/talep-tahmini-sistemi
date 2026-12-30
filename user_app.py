@@ -17,6 +17,12 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.services.forecast_service import ForecastService
+from src.services.ui_helpers import (
+    UNEXPECTED_ERROR_MSG,
+    UNEXPECTED_ERROR_SUGGESTION,
+    UNEXPECTED_ERROR_TITLE,
+    show_user_error_dialog,
+)
 
 PRODUCT_LABELS = {
     "product_1": "Ürün 1 (product_1)",
@@ -77,7 +83,7 @@ def get_service() -> ForecastService:
     return ForecastService(project_root=PROJECT_ROOT)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def get_cached_forecast(
     product_id: str,
     horizon: int,
@@ -121,13 +127,20 @@ def main() -> None:
         )
         unit_mode = "kg" if selected_unit_label.startswith("Kilogram") else "unit"
 
-    with st.spinner("Talep öngörüsü hazırlanıyor..."):
-        res = get_cached_forecast(
-            product_id=selected_product,
-            horizon=int(selected_horizon),
-            unit_mode=unit_mode,
-            history_days=60,
-        )
+    try:
+        with st.spinner("Talep öngörüsü hazırlanıyor..."):
+            res = get_cached_forecast(
+                product_id=selected_product,
+                horizon=int(selected_horizon),
+                unit_mode=unit_mode,
+                history_days=60,
+            )
+    except ValueError as exc:
+        show_user_error_dialog("Geçersiz Seçim", str(exc), UNEXPECTED_ERROR_SUGGESTION, severity="warning")
+        return
+    except Exception:
+        show_user_error_dialog(UNEXPECTED_ERROR_TITLE, UNEXPECTED_ERROR_MSG, UNEXPECTED_ERROR_SUGGESTION)
+        return
 
     if res.unit_note:
         st.info(res.unit_note)

@@ -37,6 +37,12 @@ from src.services.custom_csv_service import (
     read_csv_safely,
 )
 from src.services.forecast_service import AVAILABLE_MODELS, ForecastService
+from src.services.ui_helpers import (
+    UNEXPECTED_ERROR_MSG,
+    UNEXPECTED_ERROR_SUGGESTION,
+    UNEXPECTED_ERROR_TITLE,
+    show_user_error_dialog,
+)
 
 DOW_LABELS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
 MONTH_LABELS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
@@ -151,7 +157,7 @@ def get_service() -> ForecastService:
     return ForecastService(project_root=PROJECT_ROOT)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def get_cached_forecast(
     product_id: str,
     horizon: int,
@@ -256,14 +262,21 @@ def render_end_user_mode(svc: ForecastService) -> None:
         )
         unit_mode = "kg" if selected_unit_label.startswith("Kilogram") else "unit"
 
-    with st.spinner("Talep öngörüsü hazırlanıyor..."):
-        res = get_cached_forecast(
-            product_id=selected_product,
-            horizon=int(selected_horizon),
-            model_name=None,
-            unit_mode=unit_mode,
-            history_days=60,
-        )
+    try:
+        with st.spinner("Talep öngörüsü hazırlanıyor..."):
+            res = get_cached_forecast(
+                product_id=selected_product,
+                horizon=int(selected_horizon),
+                model_name=None,
+                unit_mode=unit_mode,
+                history_days=60,
+            )
+    except ValueError as exc:
+        show_user_error_dialog("Geçersiz Seçim", str(exc), UNEXPECTED_ERROR_SUGGESTION, severity="warning")
+        return
+    except Exception:
+        show_user_error_dialog(UNEXPECTED_ERROR_TITLE, UNEXPECTED_ERROR_MSG, UNEXPECTED_ERROR_SUGGESTION)
+        return
 
     if res.unit_note:
         st.info(res.unit_note)
@@ -655,13 +668,20 @@ def render_expert_mode(svc: ForecastService) -> None:
         unit_mode = "kg" if unit_choice.startswith("Kilogram") else "unit"
         manual_model = None if model_choice == "Otomatik En İyi" else model_choice
 
-        with st.spinner("Model eğitiliyor ve ileriye dönük tahmin üretiliyor..."):
-            res = get_cached_forecast(
-                product_id=pid,
-                horizon=int(horizon),
-                model_name=manual_model,
-                unit_mode=unit_mode,
-            )
+        try:
+            with st.spinner("Model eğitiliyor ve ileriye dönük tahmin üretiliyor..."):
+                res = get_cached_forecast(
+                    product_id=pid,
+                    horizon=int(horizon),
+                    model_name=manual_model,
+                    unit_mode=unit_mode,
+                )
+        except ValueError as exc:
+            show_user_error_dialog("Geçersiz Tahmin Seçimi", str(exc), UNEXPECTED_ERROR_SUGGESTION, severity="warning")
+            return
+        except Exception:
+            show_user_error_dialog(UNEXPECTED_ERROR_TITLE, UNEXPECTED_ERROR_MSG, UNEXPECTED_ERROR_SUGGESTION)
+            return
 
         if res.unit_note:
             st.info(res.unit_note)
@@ -781,8 +801,16 @@ def render_custom_csv_mode() -> None:
 
     try:
         raw_df = read_csv_safely(uploaded.getvalue())
-    except Exception as exc:
-        st.error(f"CSV dosyası okunamadı: {exc}")
+    except ValueError as exc:
+        show_user_error_dialog(
+            "CSV Dosyası Okunamadı",
+            str(exc),
+            "Örnek şablonu indirip sütun yapısını (date, demand) kontrol edebilirsiniz.",
+            severity="error",
+        )
+        return
+    except Exception:
+        show_user_error_dialog(UNEXPECTED_ERROR_TITLE, UNEXPECTED_ERROR_MSG, UNEXPECTED_ERROR_SUGGESTION)
         return
 
     default_date_col, default_val_col = guess_default_columns(raw_df)
@@ -812,7 +840,15 @@ def render_custom_csv_mode() -> None:
     try:
         prepared = prepare_daily_series(raw_df, date_col=date_col, value_col=val_col)
     except ValueError as exc:
-        st.warning(str(exc))
+        show_user_error_dialog(
+            "Veri Doğrulama Uyarısı",
+            str(exc),
+            "Tarih sütununun geçerli tarih formatında, talep sütununun sayısal ve en az 28 günlük olduğundan emin olun.",
+            severity="warning",
+        )
+        return
+    except Exception:
+        show_user_error_dialog(UNEXPECTED_ERROR_TITLE, UNEXPECTED_ERROR_MSG, UNEXPECTED_ERROR_SUGGESTION)
         return
 
     model_options = get_available_models_for_length(prepared.n_days)
@@ -825,8 +861,15 @@ def render_custom_csv_mode() -> None:
     if prepared.n_days < MIN_SARIMA_DAYS:
         st.caption(f"Not: `SARIMA_Weekly` en az {MIN_SARIMA_DAYS} günlük veri gerektirir (mevcut: {prepared.n_days} gün).")
 
-    with st.spinner(f"{model_name} modeli ile {horizon} günlük tahmin hesaplanıyor..."):
-        res = forecast_custom_series(prepared=prepared, horizon=int(horizon), model_name=model_name, history_days=60)
+    try:
+        with st.spinner(f"{model_name} modeli ile {horizon} günlük tahmin hesaplanıyor..."):
+            res = forecast_custom_series(prepared=prepared, horizon=int(horizon), model_name=model_name, history_days=60)
+    except ValueError as exc:
+        show_user_error_dialog("Tahmin Oluşturulamadı", str(exc), UNEXPECTED_ERROR_SUGGESTION, severity="warning")
+        return
+    except Exception:
+        show_user_error_dialog(UNEXPECTED_ERROR_TITLE, UNEXPECTED_ERROR_MSG, UNEXPECTED_ERROR_SUGGESTION)
+        return
 
     # 4 KPI Kartı (Son Kullanıcı Modu ile aynı temiz tasarım)
     k1, k2, k3, k4 = st.columns(4)

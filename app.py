@@ -31,6 +31,12 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.data.ingestion import EXCLUDED_PRODUCTS
 from src.features.engineering import build_features_for_product
 from src.services.forecast_service import AVAILABLE_MODELS, ForecastService
+from src.services.ui_helpers import (
+    UNEXPECTED_ERROR_MSG,
+    UNEXPECTED_ERROR_SUGGESTION,
+    UNEXPECTED_ERROR_TITLE,
+    show_user_error_dialog,
+)
 
 DOW_LABELS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
 MONTH_LABELS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
@@ -138,7 +144,7 @@ def get_service() -> ForecastService:
     return ForecastService(project_root=PROJECT_ROOT)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def get_cached_forecast(
     product_id: str,
     horizon: int,
@@ -559,13 +565,20 @@ def render_forecast_tab(svc: ForecastService) -> None:
     unit_mode = "kg" if unit_choice.startswith("Kilogram") else "unit"
     manual_model = None if model_choice == "Otomatik En İyi" else model_choice
 
-    with st.spinner("Model eğitiliyor ve ileriye dönük tahmin üretiliyor..."):
-        res = get_cached_forecast(
-            product_id=pid,
-            horizon=int(horizon),
-            model_name=manual_model,
-            unit_mode=unit_mode,
-        )
+    try:
+        with st.spinner("Model eğitiliyor ve ileriye dönük tahmin üretiliyor..."):
+            res = get_cached_forecast(
+                product_id=pid,
+                horizon=int(horizon),
+                model_name=manual_model,
+                unit_mode=unit_mode,
+            )
+    except ValueError as exc:
+        show_user_error_dialog("Geçersiz Tahmin Seçimi", str(exc), UNEXPECTED_ERROR_SUGGESTION, severity="warning")
+        return
+    except Exception:
+        show_user_error_dialog(UNEXPECTED_ERROR_TITLE, UNEXPECTED_ERROR_MSG, UNEXPECTED_ERROR_SUGGESTION)
+        return
 
     if res.unit_note:
         st.info(res.unit_note)

@@ -76,8 +76,14 @@ def generate_sample_csv(n_days: int = 180, start_date: str = "2024-01-01") -> by
 
 def read_csv_safely(raw_bytes: bytes) -> pd.DataFrame:
     """Virgül/noktalı virgül ayırıcısını ve UTF-8/Latin-1 kodlamasını otomatik algılayarak CSV okur."""
-    if not raw_bytes:
-        raise ValueError("Yüklenen CSV dosyası boş görünüyor.")
+    if not raw_bytes or len(raw_bytes.strip()) == 0:
+        raise ValueError("Yüklenen CSV dosyası boş görünüyor. Lütfen tarih ve satış verisi içeren bir dosya seçin.")
+
+    if raw_bytes[:2] == b"PK" or b"\x00" in raw_bytes[:1024]:
+        raise ValueError(
+            "Yüklenen dosya geçerli bir CSV metin dosyası değil (Excel veya ikili dosya olabilir). "
+            "Lütfen dosyanızı .csv formatında kaydedip tekrar yükleyin."
+        )
 
     text = None
     for enc in ("utf-8-sig", "utf-8", "cp1254", "latin-1"):
@@ -96,7 +102,13 @@ def read_csv_safely(raw_bytes: bytes) -> pd.DataFrame:
     header = first_lines[0]
     sep = ";" if header.count(";") > header.count(",") else ","
 
-    df = pd.read_csv(io.StringIO(text), sep=sep)
+    try:
+        df = pd.read_csv(io.StringIO(text), sep=sep)
+    except Exception as exc:
+        raise ValueError(
+            "CSV dosyası ayrıştırılamadı. Sütun ayırıcılarının (virgül veya noktalı virgül) tutarlı olduğundan emin olun."
+        ) from exc
+
     if df.empty or len(df.columns) < 2:
         raise ValueError("CSV dosyası en az bir tarih ve bir talep sütunu (2 sütun) içermelidir.")
     return df
@@ -199,6 +211,12 @@ def prepare_daily_series(
     negative_days_clipped = int(neg_mask.sum())
     grid["demand"] = np.clip(grid["demand"].to_numpy(dtype=float), 0.0, None)
     grid = grid.reset_index()
+
+    if float(grid["demand"].sum()) <= 0.0:
+        raise ValueError(
+            "Seçilen talep sütunundaki tüm değerler sıfır veya geçersiz. "
+            "Tahmin üretebilmek için pozitif satış/talep değerleri içeren bir sütun seçin."
+        )
 
     return PreparedSeries(
         daily_df=grid,
